@@ -1,23 +1,24 @@
 #include "window/cursor/cursor.hpp"
 
 #include <GLFW/glfw3.h>
+#include <utility>
 
 namespace Window::Cursor
 {
     Cursor::Cursor(const GLFW& glfw) : m_glfw { glfw }
     {
         m_cursors[ECursorShape::Arrow] =
-            glfwCreateStandardCursor(static_cast<int>(ECursorShape::Arrow));
+            glfwCreateStandardCursor(std::to_underlying(ECursorShape::Arrow));
         m_cursors[ECursorShape::IBeam] =
-            glfwCreateStandardCursor(static_cast<int>(ECursorShape::IBeam));
-        m_cursors[ECursorShape::CrossHair] =
-            glfwCreateStandardCursor(static_cast<int>(ECursorShape::CrossHair));
+            glfwCreateStandardCursor(std::to_underlying(ECursorShape::IBeam));
+        m_cursors[ECursorShape::CrossHair] = glfwCreateStandardCursor(
+            std::to_underlying(ECursorShape::CrossHair));
         m_cursors[ECursorShape::Hand] =
-            glfwCreateStandardCursor(static_cast<int>(ECursorShape::Hand));
+            glfwCreateStandardCursor(std::to_underlying(ECursorShape::Hand));
         m_cursors[ECursorShape::HResize] =
-            glfwCreateStandardCursor(static_cast<int>(ECursorShape::HResize));
+            glfwCreateStandardCursor(std::to_underlying(ECursorShape::HResize));
         m_cursors[ECursorShape::VResize] =
-            glfwCreateStandardCursor(static_cast<int>(ECursorShape::VResize));
+            glfwCreateStandardCursor(std::to_underlying(ECursorShape::VResize));
     }
 
     Cursor::~Cursor()
@@ -72,7 +73,7 @@ namespace Window::Cursor
             return;
 
         glfwSetInputMode(m_glfw.GetWindow(), GLFW_CURSOR,
-                         static_cast<int>(mode));
+                         std::to_underlying(mode));
     }
 
     void Cursor::SetShape(ECursorShape cursorShape)

@@ -4,7 +4,7 @@ namespace Window::Utils
 {
     class NonCopyable
     {
-      public:
+    public:
         NonCopyable() = default;
         virtual ~NonCopyable() = default;
 

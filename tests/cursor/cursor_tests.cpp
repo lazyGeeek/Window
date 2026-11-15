@@ -1,5 +1,6 @@
 #include "glfw_fixture.hpp"
 
+#include <array>
 #include <gtest/gtest.h>
 
 #include "window/cursor/cursor.hpp"
@@ -41,7 +42,7 @@ namespace Window::Cursor
 
     TEST_F(CursorFixture, AllShapes)
     {
-        const ECursorShape shapes[] = {
+        const std::array shapes {
             ECursorShape::Arrow, ECursorShape::IBeam,   ECursorShape::CrossHair,
             ECursorShape::Hand,  ECursorShape::HResize, ECursorShape::VResize,
         };

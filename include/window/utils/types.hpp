@@ -4,8 +4,7 @@
 
 namespace Window::Utils
 {
-    template <SizeElement T>
-    struct Size
+    template <SizeElement T> struct Size
     {
         T Width;
         T Height;
@@ -17,8 +16,7 @@ namespace Window::Utils
         }
     };
 
-    template <SizeElement T>
-    struct Position
+    template <SizeElement T> struct Position
     {
         T X;
         T Y;
@@ -29,8 +27,7 @@ namespace Window::Utils
         }
     };
 
-    template <SizeElement T>
-    struct Offset
+    template <SizeElement T> struct Offset
     {
         T X;
         T Y;
@@ -41,8 +38,7 @@ namespace Window::Utils
         }
     };
 
-    template <SizeElement T>
-    struct Scale
+    template <SizeElement T> struct Scale
     {
         T X;
         T Y;

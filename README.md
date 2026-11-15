@@ -1,17 +1,21 @@
 # Window
 
-A modern C++23 shared library that wraps [GLFW](https://www.glfw.org/) into a type-safe, event-driven windowing layer for game engines and graphics applications. Window handles platform window lifecycle, input, cursor control, and display enumeration — with support for both **Vulkan** and **OpenGL** rendering backends.
+[![CI](https://github.com/lazyGeeek/Window/actions/workflows/ci.yml/badge.svg)](https://github.com/lazyGeeek/Window/actions/workflows/ci.yml)
+
+A C++23 shared library that wraps [GLFW](https://www.glfw.org/) into a
+type-safe, event-driven windowing layer: window lifetime, input, cursor and
+monitors, for an **OpenGL** or a **Vulkan** renderer, chosen at build time.
 
 ---
 
 ## Table of Contents
 
-- [Architecture](#architecture)
+- [Overview](#overview)
 - [Requirements](#requirements)
 - [Getting Started](#getting-started)
   - [1. Build Third-Party Dependencies](#1-build-third-party-dependencies)
-  - [2. Configure the Project](#2-configure-the-project)
-  - [3. Build the Library](#3-build-the-library)
+  - [2. Configure and Build](#2-configure-and-build)
+  - [3. Choose the Graphics API: OpenGL or Vulkan](#3-choose-the-graphics-api-opengl-or-vulkan)
   - [4. Run Tests](#4-run-tests)
 - [Usage](#usage)
   - [Creating a Window](#creating-a-window)
@@ -20,71 +24,60 @@ A modern C++23 shared library that wraps [GLFW](https://www.glfw.org/) into a ty
   - [Managing the Cursor](#managing-the-cursor)
 - [Configuration](#configuration)
 - [Project Structure](#project-structure)
-- [Tested Platforms](#tested-platforms)
+- [Continuous Integration](#continuous-integration)
 - [Dependencies](#dependencies)
 
 ---
 
-## Architecture
+## Overview
+
+The application creates one `GLFW` window. GLFW's callbacks become typed
+events that listeners receive; `InputManager`, `Cursor` and `Monitor` query
+and change the window's state.
 
 ```mermaid
-flowchart TB
-    subgraph Application
-        App[Your Engine / Application]
-    end
-
-    subgraph WindowLibrary["Window Library"]
-        GLFW["GLFW (window)"]
-        ED["Event Dispatcher"]
-        IM["Input Manager"]
-        CU["Cursor"]
-        MO["Monitor"]
-    end
-
-    subgraph Native
-        GLFWNative["GLFW 3.3.8"]
-    end
-
-    App --> GLFW
-    App --> IM
-    App --> CU
-    GLFW --> ED
-    GLFW --> MO
-    GLFW --> GLFWNative
-    IM --> GLFW
-    CU --> GLFW
-    MO --> GLFWNative
+flowchart LR
+    App["Application"] -->|"creates, PollEvents()"| Window["GLFW"]
+    App -->|"AddListener()"| Window
+    Window -->|"IEvent"| Listeners["Listeners"]
+    App --> Input["InputManager"]
+    App --> Cursor["Cursor"]
+    App --> Monitor["Monitor"]
+    Input --> Window
+    Cursor --> Window
+    Window --> Lib["GLFW library"]
 ```
 
+| Type | Header | Role |
+| --- | --- | --- |
+| `Window::GLFW` | `window/glfw.hpp` | Creates the window and its OpenGL context or Vulkan-ready surface; turns callbacks into events. |
+| `Window::WindowInit` | `window/glfw.hpp` | Title and size of a new window. |
+| `Window::Monitor` | `window/monitor.hpp` | Monitor geometry, video modes and gamma. |
+| `Window::Eventing::Dispatcher` | `window/eventing/event_dispatcher.hpp` | Thread-safe listener list; `GLFW` derives from it. |
+| `Window::Eventing::IEvent` | `window/eventing/event.hpp` | Base of every event; `GetEventType()` tells them apart. |
+| Window and input events | `window/eventing/window_events.hpp`, `input_events.hpp` | Resize, move, focus, close, keys, mouse buttons, cursor, scroll. |
+| `Window::Inputs::InputManager` | `window/inputs/input_manager.hpp` | Polls key and mouse button state. |
+| `Window::Cursor::Cursor` | `window/cursor/cursor.hpp` | Cursor position, mode and shape. |
+| `Window::Utils` types | `window/utils/` | `Size`, `Position`, `Offset`, `Scale`, comparators, `NonCopyable`. |
 
-
-**Event flow:** GLFW native callbacks are bound inside `GLFW::bindEventCallbacks()` and forwarded to registered listeners through `Eventing::Dispatcher::Invoke()`. Listeners receive strongly typed `IEvent` derivatives and can discriminate on `EEventType`.
-
-**Namespace layout:**
-
-
-| Namespace          | Purpose                             |
-| ------------------ | ----------------------------------- |
-| `Window`           | Core window and monitor types       |
-| `Window::Eventing` | Event types and dispatcher          |
-| `Window::Inputs`   | Keyboard and mouse abstractions     |
-| `Window::Cursor`   | Cursor position, mode, and shape    |
-| `Window::Utils`    | Shared geometry types and utilities |
-
+Design and internals are described in [docs/Architecture.md](docs/Architecture.md).
 
 ---
 
 ## Requirements
 
+| Tool | Version |
+| --- | --- |
+| **CMake** | ≥ 3.25 |
+| **C++ compiler** | Clang with C++23 support (CI: Clang 21), including sanitizer and coverage runtimes for those presets |
+| **clang-tidy** | Any recent version; runs in Debug builds |
+| **Build generator** | Ninja |
+| **Python** | 3.x, for the dependency script |
+| **Vulkan SDK / loader** | Only with `WINDOW_USE_VULKAN=ON` |
+| **X11 development headers** | Linux only, to build GLFW (`libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev`) |
 
-| Tool                | Version                                  |
-| ------------------- | ---------------------------------------- |
-| **CMake**           | ≥ 3.25                                   |
-| **C++ Compiler**    | Clang 21.1.0 (tested) with C++23 support |
-| **Build Generator** | Ninja                                    |
-| **Python**          | 3.x (for dependency build script)        |
-| **Vulkan SDK**      | Required when `WINDOW_USE_VULKAN=ON`     |
-
+GoogleTest is downloaded automatically when tests are enabled, unless it is
+already installed.
 
 ---
 
@@ -92,67 +85,83 @@ flowchart TB
 
 ### 1. Build Third-Party Dependencies
 
-Run the build script `thirdparty/build_dependencies.py` from the project root. This compiles GLFW from source and stages headers, libraries, and runtime binaries into `thirdparty/`.
-
-**Linux / macOS**
+From the project root:
 
 ```sh
-python3 thirdparty/build_dependencies.py
+python3 thirdparty/build_dependencies.py   # Windows: python thirdparty\build_dependencies.py
 ```
 
-**Windows**
-
-```sh
-python thirdparty\build_dependencies.py
-```
-
-The script produces:
+The script builds GLFW 3.3.8 from `thirdparty/glfw-3.3.8.zip` as a shared
+library and stages it:
 
 ```
 thirdparty/
-├── include/    # GLFW headers
-├── libs/       # Static/import libraries (.lib, .a, .dylib)
-└── bins/       # Runtime libraries (.dll, .so, .pdb)
+├── include/    GLFW headers
+├── libs/       Import and static libraries (.lib, .a, .dylib)
+└── bins/       Runtime libraries (.dll, .so, .pdb)
 ```
 
-### 2. Configure the Project
+The script exits with a non-zero code when a step fails.
 
-Window uses [CMake Presets](https://cmake.org/cmake/help/latest/manual/cmake-presets.7.html) for reproducible builds. Three configure presets are available:
+#### GLFW
 
+When configuring, Window takes the first of these and prints which one it
+uses (`-- Window uses GLFW ...`):
 
-| Preset    | Build Type | Purpose                                     |
-| --------- | ---------- | ------------------------------------------- |
-| `debug`   | Debug      | Development builds with symbols             |
-| `release` | Release    | Optimized production builds                 |
-| `tests`   | Debug      | Enables `BUILD_TESTING` and the test target |
+1. A `glfw` target that the parent project defines before adding Window.
+2. The GLFW built by the dependency script. Window then defines the `glfw`
+   target itself and copies the runtime libraries next to its own.
+3. An installed GLFW 3.3+, through `find_package(glfw3)`: for example
+   `sudo apt install libglfw3-dev`, or `-Dglfw3_DIR=<dir>`.
 
+Either way, `glfw` is a global target that other projects in the same build
+can link to, so the whole program shares one GLFW.
+
+### 2. Configure and Build
+
+Window uses [CMake presets](https://cmake.org/cmake/help/latest/manual/cmake-presets.7.html):
 
 ```sh
 cmake --preset debug
-```
-
-All presets default to **Vulkan mode** (`WINDOW_USE_VULKAN=ON`). See [Configuration](#configuration) for OpenGL builds.
-
-### 3. Build the Library
-
-```sh
 cmake --build --preset debug
 ```
 
-Build artifacts are written to:
+| Preset | Build type | Purpose |
+| --- | --- | --- |
+| `debug` | Debug | Everyday development (strict warnings, clang-tidy) |
+| `release` | Release | Optimized build, without clang-tidy |
+| `tests` | Debug | Unit tests |
+| `asan` | Debug | Unit tests with ASan and UBSan |
+| `tsan` | Debug | Unit tests with TSan |
+| `coverage` | Debug | Unit tests with coverage data |
 
-```
-bin/<architecture>/<os>/<Configuration>/
+Binaries go to `bin/<arch>/<os>/<config>`, for example `bin/x86_64/linux/Debug`.
+Test and instrumented builds add a suffix (`Debug-tests`, `Debug-asan`, ...), so
+presets don't overwrite each other's files.
+
+### 3. Choose the Graphics API: OpenGL or Vulkan
+
+Window is built for **exactly one** graphics API, selected by the
+`WINDOW_USE_VULKAN` option. The default is OpenGL. Every preset accepts the
+option:
+
+```sh
+cmake --preset debug -DWINDOW_USE_VULKAN=ON
+cmake --build --preset debug
 ```
 
-For example, on Windows x64 in Debug mode:
+The configure output shows the choice: `-- Window graphics API: Vulkan`. The
+option is stored in the build folder's CMake cache, so it sticks until you
+pass it again.
 
-```
-bin/amd64/windows/Debug/
-├── Window.dll
-├── glfw3.dll
-└── Window.lib
-```
+| `WINDOW_USE_VULKAN` | Window | Compile definition |
+| --- | --- | --- |
+| `OFF` | OpenGL core profile context, the newest the driver offers from 4.6 down to 3.2 | `WINDOW_USE_OPENGL` |
+| `ON` | No context (`GLFW_NO_API`); links the Vulkan loader | `WINDOW_USE_VULKAN` |
+
+The compile definition is passed on to everything that links to `Window`.
+With Vulkan, create the surface and swap chain from `GetWindow()`;
+`SwapBuffers()` is for OpenGL only.
 
 ### 4. Run Tests
 
@@ -162,13 +171,27 @@ cmake --build --preset tests
 ctest --preset tests
 ```
 
-The test executable (`window_tests`) and its runtime dependencies are placed in `bin/<arch>/<os>/Tests/`.
+Window, cursor, input and monitor tests open real windows and need a display.
+On a headless Linux machine, run them under Xvfb with Mesa's software drivers:
+
+```sh
+sudo apt install xvfb libgl1-mesa-dri mesa-vulkan-drivers
+xvfb-run -a ctest --preset tests
+```
+
+`GlfwFixture.ListenerReceivesResizeOnSetSize` expects the resize event in the
+same `PollEvents()` call. Window managers that resize asynchronously make it
+fail; Xvfb resizes at once.
+
+The `asan` preset loads LeakSanitizer suppressions for graphics drivers from
+`tests/sanitizers/lsan.supp`.
 
 ---
 
 ## Usage
 
-Link against the `Window` shared library and include headers from `include/`.
+Link against the `Window` target (alias `Window::Window`) and include headers
+from `include/`. GLFW's header comes with it, with `GLFW_INCLUDE_NONE` defined.
 
 ### Creating a Window
 
@@ -276,34 +299,27 @@ cursor.SetPosition({ .X = 400.0, .Y = 300.0 });
 
 ## Configuration
 
-### CMake Options
+| CMake option | Default | Description |
+| --- | --- | --- |
+| `WINDOW_USE_VULKAN` | `OFF` | `ON`: Vulkan windows without a context. `OFF`: OpenGL contexts. |
+| `WINDOW_STRICT` | `ON` when top-level | Warnings as errors; clang-tidy in Debug. |
+| `BUILD_TESTING` | `OFF` | Build the GoogleTest suite (set by the test presets). |
+| `ENABLE_ASAN` / `ENABLE_TSAN` / `ENABLE_COVERAGE` | `OFF` | Instrumentation (set by the presets). |
 
+### As a Subproject
 
-| Option              | Default                                     | Description                                                                                                                                           |
-| ------------------- | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `WINDOW_USE_VULKAN` | `OFF` in `CMakeLists.txt`; `ON` via presets | When enabled, creates a Vulkan-compatible window (`GLFW_NO_API`) and links against the Vulkan SDK. When disabled, creates an OpenGL 4.6 Core context. |
-| `BUILD_TESTING`     | `OFF`                                       | Enables the Google Test suite (set automatically by the `tests` preset).                                                                              |
+A parent project adds Window with `add_subdirectory(Window)`. As a
+subproject, Window uses the parent's compiler, generator and output
+directories, doesn't build its tests, and doesn't enforce `WINDOW_STRICT`
+unless the parent sets it.
 
-
-### OpenGL Build
-
-To build with OpenGL instead of Vulkan, configure without the Vulkan flag:
-
-```sh
-cmake --preset debug -DWINDOW_USE_VULKAN=OFF
-cmake --build --preset debug
+```cmake
+set(WINDOW_USE_VULKAN ON CACHE BOOL "" FORCE)
+add_subdirectory(Window)
+target_link_libraries(MyApp PRIVATE Window::Window)
 ```
 
-### Vulkan Build
-
-The provided CMake presets enable Vulkan by default. Ensure the [Vulkan SDK](https://vulkan.lunarg.com/) is installed and `Vulkan::Vulkan` is discoverable by CMake.
-
-```sh
-cmake --preset release
-cmake --build --preset release
-```
-
-When using Vulkan, obtain the native window handle via `window.GetWindow()` and create your swapchain externally. `SwapBuffers()` is not available in Vulkan mode.
+Projects added after Window can link the same GLFW through the `glfw` target.
 
 ---
 
@@ -311,48 +327,56 @@ When using Vulkan, obtain the native window handle via `window.GetWindow()` and 
 
 ```
 Window/
-├── include/window/          # Public API headers
-│   ├── cursor/              # Cursor mode, shape, and control
-│   ├── eventing/            # Event types and dispatcher
-│   ├── inputs/              # Key, mouse button, and input manager
-│   └── utils/               # Geometry types, comparators, NonCopyable
-├── src/                     # Library implementation
-├── tests/                   # Google Test suite
-│   └── support/             # Test fixtures and helpers
-├── thirdparty/              # Dependency build script and staged artifacts
-│   └── build_dependencies.py
-├── CMakeLists.txt           # Root build definition
-└── CMakePresets.json        # Debug, Release, and Tests presets
+├── .github/workflows/ci.yml   CI: build, clang-tidy, tests (+ASan, coverage), formatting
+├── cmake/
+│   ├── WindowCheckTools.cmake          Checks for Ninja, Clang, clang-tidy, runtimes
+│   ├── WindowOutputDirectories.cmake   bin/<arch>/<os>/<config>
+│   ├── WindowProjectOptions.cmake      Warnings, clang-tidy, sanitizers, coverage
+│   ├── WindowRemoveCoverageData.cmake  Deletes stale .gcda files before linking
+│   └── WindowThirdParty.cmake          GLFW (parent target, bundled, installed), Vulkan
+├── docs/Architecture.md       Design and internals
+├── include/window/            Public headers
+│   ├── glfw.hpp, monitor.hpp
+│   ├── cursor/                Cursor, ECursorMode, ECursorShape
+│   ├── eventing/              Dispatcher, IEvent, window and input events
+│   ├── inputs/                InputManager, EKey, EMouseButton, states
+│   └── utils/                 Geometry types, comparators, NonCopyable
+├── src/                       Implementation (mirrors include/window)
+├── tests/                     GoogleTest suite (mirrors src)
+│   ├── sanitizers/lsan.supp   LeakSanitizer suppressions for drivers
+│   └── support/               GLFW fixture, test dispatcher
+├── thirdparty/                GLFW archive and build script
+├── CMakeLists.txt
+└── CMakePresets.json
 ```
+
+New `.cpp` files in `src/` and `tests/` are picked up automatically.
 
 ---
 
-## Tested Platforms
+## Continuous Integration
 
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on Ubuntu 24.04
+with Clang 21:
 
-| Platform   | Status |
-| ---------- | ------ |
-| Windows 11 | Tested |
+| Job | What it does |
+| --- | --- |
+| `tests` | Debug build with clang-tidy and `-Werror`; all tests under Xvfb (Mesa llvmpipe). |
+| `asan` | The same, under ASan and UBSan. |
+| `coverage` | The same, with coverage; the HTML report is uploaded as an artifact. |
+| `release` | Optimized build. |
+| `clang-format` | Checks formatting against `.clang-format`. |
 
-
-**Toolchain used for validation:**
-
-- Compiler: Clang 21.1.0
-- Generator: Ninja
-- GLFW: 3.3.8
-- C++Standard: C++23
-- Unit Testing: Google Test 1.17.0
+The `tests`, `asan`, `coverage` and `release` jobs run twice, once per graphics
+API (`WINDOW_USE_VULKAN=OFF` and `ON`). CI builds GLFW with the dependency
+script.
 
 ---
 
 ## Dependencies
 
-
-| Dependency                                          | Version | Role                                            |
-| --------------------------------------------------- | ------- | ----------------------------------------------- |
-| [GLFW](https://www.glfw.org/)                       | 3.3.8   | Cross-platform windowing and context creation   |
-| [Google Test](https://github.com/google/googletest) | 1.17.0  | Unit testing (fetched via CMake `FetchContent`) |
-| [Vulkan SDK](https://vulkan.lunarg.com/)            | —       | Graphics API (optional, Vulkan builds only)     |
-
-
-GLFW is built from source via `thirdparty/build_dependencies.py` and linked as a shared library. Google Test is downloaded automatically when `BUILD_TESTING` is enabled.
+| Dependency | Version | Role |
+| --- | --- | --- |
+| [GLFW](https://www.glfw.org/) | 3.3.8 | Windows, contexts and input; built by the dependency script, see [GLFW](#glfw) |
+| [Vulkan SDK](https://vulkan.lunarg.com/) | 1.3+ | Vulkan loader (only with `WINDOW_USE_VULKAN=ON`) |
+| [GoogleTest](https://github.com/google/googletest) | 1.17.0 | Unit tests (`FetchContent`) |

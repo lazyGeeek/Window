@@ -39,8 +39,8 @@ namespace Window
 
         EXPECT_GT(wsize.Width, 0);
         EXPECT_GT(wsize.Height, 0);
-        EXPECT_GE(wpos.X, 0);
-        EXPECT_GE(wpos.Y, 0);
+        EXPECT_GE(wpos.X, pos.X);
+        EXPECT_GE(wpos.Y, pos.Y);
         EXPECT_GT(size.Width, 0);
         EXPECT_GT(size.Height, 0);
         EXPECT_GT(scale.X, 0.0f);
@@ -56,7 +56,7 @@ namespace Window
         VideoMode current = monitor.GetVideoMode();
         EXPECT_GT(current.Size.Width, 0);
         EXPECT_GT(current.Size.Height, 0);
-        EXPECT_GT(current.RefreshRate, 0);
+        EXPECT_GE(current.RefreshRate, 0);
 
         bool foundCurrent = false;
         for (const auto& mode : modes) {

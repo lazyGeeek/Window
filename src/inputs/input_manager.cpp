@@ -1,17 +1,18 @@
 #include "window/inputs/input_manager.hpp"
 
 #include <GLFW/glfw3.h>
+#include <utility>
 
 namespace Window::Inputs
 {
     InputManager::InputManager(const GLFW& glfw) : m_glfw { glfw }
-    { }
+    {}
 
     EKeyState InputManager::GetKeyState(EKey key) const
     {
         GLFWwindow* window = m_glfw.GetWindow();
 
-        if (window && glfwGetKey(window, static_cast<int>(key)) == GLFW_PRESS)
+        if (window && glfwGetKey(window, std::to_underlying(key)) == GLFW_PRESS)
             return EKeyState::Pressed;
 
         return EKeyState::Released;
@@ -22,8 +23,8 @@ namespace Window::Inputs
     {
         GLFWwindow* window = m_glfw.GetWindow();
 
-        if (window &&
-            glfwGetMouseButton(window, static_cast<int>(button)) == GLFW_PRESS)
+        if (window && glfwGetMouseButton(window, std::to_underlying(button)) ==
+                          GLFW_PRESS)
             return EMouseButtonState::Pressed;
 
         return EMouseButtonState::Released;

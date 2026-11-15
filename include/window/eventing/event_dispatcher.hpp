@@ -21,7 +21,7 @@ namespace Window::Eventing
 
         virtual ListenerID AddListener(const Callback& callback)
         {
-            std::lock_guard<std::mutex> lk(m_mutex);
+            std::scoped_lock lk(m_mutex);
             ListenerID listenerID = m_availableListenerID++;
             m_callbacks.emplace(listenerID, callback);
             return listenerID;
@@ -29,20 +29,20 @@ namespace Window::Eventing
 
         virtual bool RemoveListener(ListenerID listenerID)
         {
-            std::lock_guard<std::mutex> lk(m_mutex);
+            std::scoped_lock lk(m_mutex);
             return m_callbacks.erase(listenerID) != 0;
         }
 
     protected:
         virtual void RemoveAllListeners()
         {
-            std::lock_guard<std::mutex> lk(m_mutex);
+            std::scoped_lock lk(m_mutex);
             m_callbacks.clear();
         }
 
         virtual uint64_t GetListenerCount()
         {
-            std::lock_guard<std::mutex> lk(m_mutex);
+            std::scoped_lock lk(m_mutex);
             return m_callbacks.size();
         }
 
@@ -50,7 +50,7 @@ namespace Window::Eventing
         {
             std::vector<Callback> callbacks;
             {
-                std::lock_guard<std::mutex> lk(m_mutex);
+                std::scoped_lock lk(m_mutex);
                 callbacks.reserve(m_callbacks.size());
 
                 for (const auto& cb : m_callbacks)

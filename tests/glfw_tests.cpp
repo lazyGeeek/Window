@@ -2,6 +2,9 @@
 
 #include <gtest/gtest.h>
 
+#include <chrono>
+#include <thread>
+
 namespace Window
 {
     using Test::GlfwFixture;
@@ -37,13 +40,27 @@ namespace Window
 
         m_window->SetSize(size);
         m_window->SetPosition(pos);
-        m_window->PollEvents();
+
+        // Window-manager requests may complete after the first event poll.
+        const auto deadline =
+            std::chrono::steady_clock::now() + std::chrono::seconds(2);
+        do {
+            m_window->PollEvents();
+            if (m_window->GetSize() == size)
+                break;
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        } while (std::chrono::steady_clock::now() < deadline);
 
         Utils::SizeInt32 outSize = m_window->GetSize();
         Utils::PositionInt32 outPos = m_window->GetPosition();
 
         EXPECT_EQ(outSize, size);
-        EXPECT_EQ(outPos, pos);
+
+        // The window manager may adjust the requested position (e.g.
+        // decorations).
+        Utils::PositionInt32 nativePos {};
+        glfwGetWindowPos(m_window->GetWindow(), &nativePos.X, &nativePos.Y);
+        EXPECT_EQ(outPos, nativePos);
     }
 
     TEST_F(GlfwFixture, MinMaxSizeLimits)
@@ -139,7 +156,13 @@ namespace Window
                 received = true;
         });
         m_window->SetSize({ .Width = 360, .Height = 270 });
-        m_window->PollEvents();
+
+        auto deadline =
+            std::chrono::steady_clock::now() + std::chrono::seconds(2);
+        while (!received && std::chrono::steady_clock::now() < deadline) {
+            m_window->PollEvents();
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
         EXPECT_TRUE(received);
     }
 

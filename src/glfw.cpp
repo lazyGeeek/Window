@@ -4,8 +4,10 @@
 
 #include "window/monitor.hpp"
 
+#include <array>
 #include <format>
 #include <stdexcept>
+#include <utility>
 
 namespace Window
 {
@@ -64,8 +66,6 @@ namespace Window
 #ifdef WINDOW_USE_VULKAN
         glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
 #else
-        glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
-        glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 6);
         glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
 #endif
 
@@ -79,12 +79,39 @@ namespace Window
         glfwWindowHint(GLFW_AUTO_ICONIFY, m_autoIconify);
         glfwWindowHint(GLFW_REFRESH_RATE, m_refreshRate);
 
+#ifdef WINDOW_USE_VULKAN
         m_window = glfwCreateWindow(m_size.Width, m_size.Height,
                                     m_title.c_str(), nullptr, nullptr);
+#else
+        // The newest OpenGL core profile the driver supports. Not every driver
+        // has 4.6: macOS and virtual machines stop at 4.1, for example. A
+        // failed attempt is not an error, so the throwing callback is off
+        // while trying.
+        constexpr std::array<std::pair<int, int>, 7> glVersions { { { 4, 6 },
+                                                                    { 4, 5 },
+                                                                    { 4, 3 },
+                                                                    { 4, 1 },
+                                                                    { 4, 0 },
+                                                                    { 3, 3 },
+                                                                    { 3,
+                                                                      2 } } };
+
+        glfwSetErrorCallback(nullptr);
+        for (const auto& [major, minor] : glVersions) {
+            glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, major);
+            glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, minor);
+            m_window = glfwCreateWindow(m_size.Width, m_size.Height,
+                                        m_title.c_str(), nullptr, nullptr);
+            if (m_window)
+                break;
+        }
+        glfwSetErrorCallback(errorCallback);
+#endif
 
         if (!m_window)
             throw std::runtime_error(
-                "GLFW ERROR :: Failed to create GLFW window");
+                "GLFW ERROR :: Failed to create GLFW window (OpenGL needs a "
+                "3.2+ core profile)");
 
         if (m_pos == Utils::PositionInt32 { .X = DONT_CARE, .Y = DONT_CARE })
             glfwGetWindowPos(m_window, &m_pos.X, &m_pos.Y);
@@ -311,12 +338,16 @@ namespace Window
 
     void GLFW::MakeCurrentContext() const
     {
+#ifndef WINDOW_USE_VULKAN
         glfwMakeContextCurrent(m_window);
+#endif
     }
 
     void GLFW::ClearCurrentContext() const
     {
+#ifndef WINDOW_USE_VULKAN
         glfwMakeContextCurrent(nullptr);
+#endif
     }
 
     void GLFW::SetSize(Utils::SizeInt32 size)

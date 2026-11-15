@@ -14,11 +14,11 @@ namespace Window::Eventing
     class DispatcherParamEvent : public IEvent
     {
     public:
-        EEventType GetEventType() const override
+        [[nodiscard]] EEventType GetEventType() const override
         {
             return EEventType::None;
         }
-        std::string ToString() const override
+        [[nodiscard]] std::string ToString() const override
         {
             return "Param Event";
         }
@@ -87,8 +87,8 @@ namespace Window::Eventing
         EXPECT_TRUE(dispatcher.RemoveListener(id1));
         EXPECT_EQ(dispatcher.CallGetListenerCount(), 0u);
 
-        dispatcher.AddListener([](IEvent&) { });
-        dispatcher.AddListener([](IEvent&) { });
+        dispatcher.AddListener([](IEvent&) {});
+        dispatcher.AddListener([](IEvent&) {});
         EXPECT_EQ(dispatcher.CallGetListenerCount(), 2u);
         dispatcher.CallRemoveAllListeners();
         EXPECT_EQ(dispatcher.CallGetListenerCount(), 0u);

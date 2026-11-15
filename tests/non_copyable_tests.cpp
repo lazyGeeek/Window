@@ -22,4 +22,4 @@ namespace Window::Utils
         (void)probe;
         SUCCEED();
     }
-}
+} // namespace Window::Utils

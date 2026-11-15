@@ -3,6 +3,7 @@
 #include "window/utils/non_copyable.hpp"
 #include "window/utils/types.hpp"
 
+#include <cstdint>
 #include <string>
 #include <vector>
 

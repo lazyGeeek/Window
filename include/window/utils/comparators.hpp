@@ -29,7 +29,8 @@ namespace Window::Utils
 
     // Floating-point equality
     template <SizeElement T>
-    bool Comparator(const T& lhs, const T& rhs, T epsilon = 1e-9)
+    bool Comparator(const T& lhs, const T& rhs,
+                    T epsilon = static_cast<T>(1e-9))
         requires std::floating_point<T>
     {
         T diff = std::fabs(lhs - rhs);

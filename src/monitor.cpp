@@ -5,7 +5,7 @@
 namespace Window
 {
     Monitor::Monitor(GLFWmonitor* monitor) : m_monitor { monitor }
-    { }
+    {}
 
     Monitor::Monitor(Utils::PositionInt32 pos)
     {

@@ -9,7 +9,7 @@ namespace Window::Eventing
     {
     public:
         WindowResizeEvent(Utils::SizeInt32 size) : m_size { size }
-        { }
+        {}
 
         [[nodiscard]] inline Utils::SizeInt32 GetSize() const
         {
@@ -44,7 +44,7 @@ namespace Window::Eventing
     {
     public:
         FramebufferResizeEvent(Utils::SizeInt32 size) : m_size { size }
-        { }
+        {}
 
         [[nodiscard]] inline Utils::SizeInt32 GetSize() const
         {
@@ -79,7 +79,7 @@ namespace Window::Eventing
     {
     public:
         WindowMoveEvent(Utils::PositionInt32 pos) : m_pos { pos }
-        { }
+        {}
 
         [[nodiscard]] inline Utils::PositionInt32 GetPosition() const
         {

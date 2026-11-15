@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include <utility>
 
 #include "window/eventing/event.hpp"
 #include "window/eventing/input_events.hpp"
@@ -9,11 +10,11 @@ namespace Window::Eventing
     class CustomEvent : public IEvent
     {
     public:
-        EEventType GetEventType() const override
+        [[nodiscard]] EEventType GetEventType() const override
         {
             return EEventType::None;
         }
-        std::string ToString() const override
+        [[nodiscard]] std::string ToString() const override
         {
             return "Custom Event";
         }
@@ -150,9 +151,9 @@ namespace Window::Eventing
 
     TEST(EventTest, AllEventTypesAreDistinct)
     {
-        EXPECT_NE(static_cast<int>(EEventType::WindowClose),
-                  static_cast<int>(EEventType::KeyPress));
-        EXPECT_NE(static_cast<int>(EEventType::MouseMove),
-                  static_cast<int>(EEventType::MouseScroll));
+        EXPECT_NE(std::to_underlying(EEventType::WindowClose),
+                  std::to_underlying(EEventType::KeyPress));
+        EXPECT_NE(std::to_underlying(EEventType::MouseMove),
+                  std::to_underlying(EEventType::MouseScroll));
     }
 } // namespace Window::Eventing

@@ -11,7 +11,7 @@ namespace Window::Eventing
     {
     public:
         KeyPressEvent(Inputs::EKey key) : m_key { key }
-        { }
+        {}
 
         [[nodiscard]] inline Inputs::EKey GetKey() const
         {
@@ -36,7 +36,7 @@ namespace Window::Eventing
     {
     public:
         KeyReleaseEvent(Inputs::EKey key) : m_key { key }
-        { }
+        {}
 
         [[nodiscard]] inline Inputs::EKey GetKey() const
         {
@@ -61,7 +61,7 @@ namespace Window::Eventing
     {
     public:
         MousePressEvent(Inputs::EMouseButton key) : m_key { key }
-        { }
+        {}
 
         [[nodiscard]] inline Inputs::EMouseButton GetKey() const
         {
@@ -86,7 +86,7 @@ namespace Window::Eventing
     {
     public:
         MouseReleaseEvent(Inputs::EMouseButton key) : m_key { key }
-        { }
+        {}
 
         [[nodiscard]] inline Inputs::EMouseButton GetKey() const
         {
@@ -111,7 +111,7 @@ namespace Window::Eventing
     {
     public:
         MouseMoveEvent(Utils::PositionDouble pos) : m_pos { pos }
-        { }
+        {}
 
         [[nodiscard]] inline Utils::PositionDouble GetPosition() const
         {
@@ -146,7 +146,7 @@ namespace Window::Eventing
     {
     public:
         MouseScrollEvent(Utils::OffsetDouble offset) : m_offset { offset }
-        { }
+        {}
 
         [[nodiscard]] inline Utils::OffsetDouble GetOffset() const
         {

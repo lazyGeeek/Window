@@ -31,7 +31,7 @@ namespace Window::Eventing
 
     class IEvent
     {
-      public:
+    public:
         virtual ~IEvent() = default;
 
         [[nodiscard]] virtual EEventType GetEventType() const = 0;
