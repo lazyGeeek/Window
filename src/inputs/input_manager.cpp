@@ -1,44 +1,53 @@
 #include "window/inputs/input_manager.hpp"
-#include "window/glfw.hpp"
+
+#include "inputs/key_mapping.hpp"
+
+#include <SDL3/SDL_keyboard.h>
+#include <SDL3/SDL_mouse.h>
+
+#include <span>
 
 namespace Window::Inputs
 {
-    InputManager::InputManager(Window::GLFW* window) : m_window{ window }
-    {
-        m_cursors[Cursor::ECursorShape::Arrow]     = glfwCreateStandardCursor(static_cast<int>(Cursor::ECursorShape::Arrow));
-        m_cursors[Cursor::ECursorShape::IBeam]     = glfwCreateStandardCursor(static_cast<int>(Cursor::ECursorShape::IBeam));
-        m_cursors[Cursor::ECursorShape::CrossHair] = glfwCreateStandardCursor(static_cast<int>(Cursor::ECursorShape::CrossHair));
-        m_cursors[Cursor::ECursorShape::Hand]      = glfwCreateStandardCursor(static_cast<int>(Cursor::ECursorShape::Hand));
-        m_cursors[Cursor::ECursorShape::HResize]   = glfwCreateStandardCursor(static_cast<int>(Cursor::ECursorShape::HResize));
-        m_cursors[Cursor::ECursorShape::VResize]   = glfwCreateStandardCursor(static_cast<int>(Cursor::ECursorShape::VResize));
-    }
-
-    InputManager::~InputManager()
-    {
-        ClearEvents();
-
-        glfwDestroyCursor(m_cursors[Cursor::ECursorShape::Arrow]);
-        glfwDestroyCursor(m_cursors[Cursor::ECursorShape::IBeam]);
-        glfwDestroyCursor(m_cursors[Cursor::ECursorShape::CrossHair]);
-        glfwDestroyCursor(m_cursors[Cursor::ECursorShape::Hand]);
-        glfwDestroyCursor(m_cursors[Cursor::ECursorShape::HResize]);
-        glfwDestroyCursor(m_cursors[Cursor::ECursorShape::VResize]);
-    }
+    InputManager::InputManager(const SDL3& window) : m_window { window }
+    {}
 
     EKeyState InputManager::GetKeyState(EKey key) const
     {
-        if (glfwGetKey(m_window->GetWindow(), static_cast<int>(key)) == GLFW_PRESS)
-            return EKeyState::Pressed;
+        SDL_Window* window = m_window.GetWindow();
+        if (window == nullptr || SDL_GetKeyboardFocus() != window)
+            return EKeyState::Released;
 
-        return EKeyState::Released;
+        const SDL_Scancode scancode = Mapping::ToScancode(key);
+        if (scancode == SDL_SCANCODE_UNKNOWN)
+            return EKeyState::Released;
+
+        int count = 0;
+        const bool* state = SDL_GetKeyboardState(&count);
+        const std::span keys(state, static_cast<size_t>(count));
+        const auto index = static_cast<size_t>(scancode);
+
+        return index < keys.size() && keys[index] ? EKeyState::Pressed
+                                                  : EKeyState::Released;
     }
 
-    EMouseButtonState InputManager::GetMouseButtonState(EMouseButton button) const
+    EMouseButtonState
+    InputManager::GetMouseButtonState(EMouseButton button) const
     {
-        if (glfwGetMouseButton(m_window->GetWindow(), static_cast<int>(button)) == GLFW_PRESS)
-            return EMouseButtonState::Pressed;
+        SDL_Window* window = m_window.GetWindow();
+        if (window == nullptr || SDL_GetMouseFocus() != window)
+            return EMouseButtonState::Released;
 
-        return EMouseButtonState::Released;
+        const Uint8 sdlButton = Mapping::ToSdlButton(button);
+        if (sdlButton == 0)
+            return EMouseButtonState::Released;
+
+        const SDL_MouseButtonFlags buttons =
+            SDL_GetMouseState(nullptr, nullptr);
+
+        return (buttons & SDL_BUTTON_MASK(sdlButton)) != 0
+                   ? EMouseButtonState::Pressed
+                   : EMouseButtonState::Released;
     }
 
     bool InputManager::IsKeyPressed(EKey key) const
@@ -60,36 +69,4 @@ namespace Window::Inputs
     {
         return GetMouseButtonState(button) == EMouseButtonState::Released;
     }
-
-    void InputManager::SetCursorPosition(double x, double y)
-    {
-        glfwSetCursorPos(m_window->GetWindow(), x, y);
-    }
-
-    std::tuple<double, double> InputManager::GetCursorPosition() const
-    {
-        double x = 0.0;
-        double y = 0.0;
-        glfwGetCursorPos(m_window->GetWindow(), &x, &y);
-        return { x, y };
-    }
-
-    void InputManager::SetCursorMode(Cursor::ECursorMode mode)
-    {
-        glfwSetInputMode(m_window->GetWindow(), GLFW_CURSOR, static_cast<int>(mode));
-    }
-
-    void InputManager::SetCursorShape(Cursor::ECursorShape cursorShape)
-    {
-        glfwSetCursor(m_window->GetWindow(), m_cursors[cursorShape]);
-    }
-
-    void InputManager::ClearEvents()
-    {
-        KeyPressedEvent.RemoveAllListeners();
-        KeyReleasedEvent.RemoveAllListeners();
-        MouseButtonPressedEvent.RemoveAllListeners();
-        MouseButtonReleasedEvent.RemoveAllListeners();
-        CursorMoveEvent.RemoveAllListeners();
-    }
-}
+} // namespace Window::Inputs

@@ -1,17 +1,13 @@
 #pragma once
-#ifndef WINDOW_CURSOR_CURSOR_MODE_HPP_
-#define WINDOW_CURSOR_CURSOR_MODE_HPP_
 
-#include <stdint.h>
+#include <cstdint>
 
 namespace Window::Cursor
 {
-    enum class ECursorMode
+    enum class ECursorMode : std::uint8_t
     {
-        Normal   = 0x00034001,
-        Disabled = 0x00034003,
-        Hidden   = 0x00034002
+        Normal,  // Visible, moves freely.
+        Hidden,  // Invisible over the window, moves freely.
+        Disabled // Invisible and captured: relative mouse mode, for cameras.
     };
-}
-
-#endif // WINDOW_CURSOR_CURSOR_MODE_HPP_
+} // namespace Window::Cursor

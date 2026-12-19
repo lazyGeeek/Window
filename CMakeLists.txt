@@ -1,51 +1,76 @@
-set(WINDOW_PROJECT "Window")
+cmake_minimum_required(VERSION 3.25)
 
-if(WINDOW_REBUILD_THIRDPARTY)
-    execute_process(COMMAND python3 "${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/build_dependencies.py")
+list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
+
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+    include(WindowCheckTools)
+    window_check_build_tools()
 endif()
 
-file(
-    GLOB_RECURSE WINDOW_BINS_LIST
-    "${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/bins/*.*"
-)
+project(Window LANGUAGES C CXX)
 
-file(
-    GLOB_RECURSE WINDOW_LIBS_LIST
-    "${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/libs/*.*"
-)
+# ---- Options -----------------------------------------------------------------
 
-foreach (BIN_FILE ${WINDOW_BINS_LIST})
-    file(COPY ${BIN_FILE} DESTINATION ${CMAKE_RUNTIME_OUTPUT_DIRECTORY})
-endforeach ()
+option(WINDOW_USE_VULKAN "Create Vulkan windows (ON) or OpenGL contexts (OFF)" OFF)
+option(WINDOW_STRICT "Warnings as errors and clang-tidy in Debug" ${PROJECT_IS_TOP_LEVEL})
+option(BUILD_TESTING "Build the unit tests" OFF)
+set(WINDOW_TEST_VIDEO_DRIVER "offscreen" CACHE STRING
+    "SDL video driver for the unit tests (offscreen needs no display; x11 or wayland use a real one)")
+option(ENABLE_ASAN "Build with ASan and UBSan" OFF)
+option(ENABLE_TSAN "Build with TSan" OFF)
+option(ENABLE_COVERAGE "Build with coverage instrumentation" OFF)
 
-foreach (LIB_FILE ${WINDOW_LIBS_LIST})
-    file(COPY ${LIB_FILE} DESTINATION ${CMAKE_RUNTIME_OUTPUT_DIRECTORY})
-endforeach ()
+if(WINDOW_USE_VULKAN)
+    message(STATUS "Window graphics API: Vulkan")
+else()
+    message(STATUS "Window graphics API: OpenGL")
+endif()
 
-file(
-    GLOB_RECURSE WINDOW_CODE_LIST
-    LIST_DIRECTORIES false
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/*.c*"
-    "${CMAKE_CURRENT_SOURCE_DIR}/include/window/*.h*"
-    "${CMAKE_CURRENT_SOURCE_DIR}/include/window/*.inl"
-)
+if(PROJECT_IS_TOP_LEVEL)
+    window_check_compiler()
+    if(NOT CMAKE_CONFIGURATION_TYPES AND NOT CMAKE_BUILD_TYPE)
+        set(CMAKE_BUILD_TYPE Debug CACHE STRING "Build type" FORCE)
+    endif()
+endif()
 
-add_library(${WINDOW_PROJECT} SHARED ${WINDOW_CODE_LIST})
+# ---- Global settings ---------------------------------------------------------
 
-target_compile_features(${WINDOW_PROJECT} PRIVATE cxx_std_17)
-target_include_directories(${WINDOW_PROJECT} PRIVATE 
-    ${CMAKE_CURRENT_SOURCE_DIR}/include
-    ${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/include
-)
-target_link_libraries(${WINDOW_PROJECT} ${WINDOW_BINS_LIST})
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+set(CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS ON)
 
-foreach(CODE_FILE IN ITEMS ${WINDOW_CODE_LIST})
-    get_filename_component(CODE_FILE_PATH "${CODE_FILE}" PATH)
-    file(RELATIVE_PATH CODE_FILE_RELATIVE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/" "${CODE_FILE_PATH}")
-    string(REPLACE "\\" "/" GROUP_PATH "${CODE_FILE_RELATIVE_PATH}")
-    file(RELATIVE_PATH EXTERNAL_INCLUDE_RELATIVE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/" "${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/include")
-    string(REPLACE ${EXTERNAL_INCLUDE_RELATIVE_PATH} "" GROUP_PATH "${GROUP_PATH}")
-    string(REPLACE "src" "" GROUP_PATH "${GROUP_PATH}")
-    string(REPLACE "include/window" "" GROUP_PATH "${GROUP_PATH}")
-    source_group("${GROUP_PATH}" FILES "${CODE_FILE}")
-endforeach()
+if(PROJECT_IS_TOP_LEVEL)
+    include(WindowOutputDirectories)
+endif()
+
+include(WindowProjectOptions)
+include(WindowThirdParty)
+
+# ---- Targets -----------------------------------------------------------------
+
+file(GLOB_RECURSE WINDOW_SOURCES CONFIGURE_DEPENDS "src/*.cpp")
+file(GLOB_RECURSE WINDOW_HEADERS CONFIGURE_DEPENDS
+    "include/window/*.hpp" "include/window/*.inl" "src/*.hpp")
+
+add_library(Window SHARED ${WINDOW_SOURCES} ${WINDOW_HEADERS})
+add_library(Window::Window ALIAS Window)
+target_compile_features(Window PUBLIC cxx_std_23)
+target_include_directories(Window
+    PUBLIC "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
+    PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_compile_definitions(Window PUBLIC
+    $<IF:$<BOOL:${WINDOW_USE_VULKAN}>,WINDOW_USE_VULKAN,WINDOW_USE_OPENGL>)
+
+window_link_thirdparty(Window)
+window_set_project_options(Window)
+
+source_group(TREE "${CMAKE_CURRENT_SOURCE_DIR}" FILES ${WINDOW_SOURCES} ${WINDOW_HEADERS})
+
+# ---- Tests -------------------------------------------------------------------
+
+if(BUILD_TESTING AND PROJECT_IS_TOP_LEVEL)
+    enable_testing()
+    add_subdirectory(tests)
+endif()

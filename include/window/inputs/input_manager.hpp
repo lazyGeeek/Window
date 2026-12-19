@@ -1,61 +1,33 @@
 #pragma once
-#ifndef WINDOW_INPUTS_INPUT_MANAGER_HPP_
-#define WINDOW_INPUTS_INPUT_MANAGER_HPP_
 
-#include <unordered_map>
-
-#include <GLFW/glfw3.h>
-
-#include "window/cursor/cursor_mode.hpp"
-#include "window/cursor/cursor_shape.hpp"
 #include "window/inputs/key.hpp"
 #include "window/inputs/key_state.hpp"
 #include "window/inputs/mouse_button.hpp"
 #include "window/inputs/mouse_button_state.hpp"
-#include "window/utils/event.hpp"
-
-namespace Window{ class GLFW; }
+#include "window/sdl3.hpp"
+#include "window/utils/non_copyable.hpp"
 
 namespace Window::Inputs
 {
-    class InputManager
+    // Current key and mouse button state. SDL updates it while events are
+    // processed, so the state is as of the last SDL3::PollEvents(). Keys are
+    // reported only while the window has keyboard focus, buttons only while
+    // it has mouse focus.
+    class InputManager : public Utils::NonCopyable
     {
     public:
-        InputManager(Window::GLFW* window);
-        ~InputManager();
+        InputManager(const SDL3& window);
 
-        InputManager(const InputManager& other)             = delete;
-        InputManager(InputManager&& other)                  = delete;
-        InputManager& operator=(const InputManager& other)  = delete;
-        InputManager& operator=(const InputManager&& other) = delete;
+        [[nodiscard]] EKeyState GetKeyState(EKey key) const;
+        [[nodiscard]] EMouseButtonState
+        GetMouseButtonState(EMouseButton button) const;
 
-        EKeyState GetKeyState(EKey key) const;
-        EMouseButtonState GetMouseButtonState(EMouseButton button) const;
-
-        bool IsKeyPressed(EKey key) const;
-        bool IsKeyReleased(EKey key) const;
-        bool IsMouseButtonPressed(EMouseButton button) const;
-        bool IsMouseButtonReleased(EMouseButton button) const;
-
-        void SetCursorPosition(double x, double y);
-        std::tuple<double, double> GetCursorPosition() const;
-
-        void SetCursorMode(Cursor::ECursorMode mode);
-        void SetCursorShape(Cursor::ECursorShape cursor);
-
-        void ClearEvents();
-
-        Utils::Event<EKey> KeyPressedEvent;
-        Utils::Event<EKey> KeyReleasedEvent;
-        Utils::Event<EMouseButton> MouseButtonPressedEvent;
-        Utils::Event<EMouseButton> MouseButtonReleasedEvent;
-        Utils::Event<double, double> CursorMoveEvent;
+        [[nodiscard]] bool IsKeyPressed(EKey key) const;
+        [[nodiscard]] bool IsKeyReleased(EKey key) const;
+        [[nodiscard]] bool IsMouseButtonPressed(EMouseButton button) const;
+        [[nodiscard]] bool IsMouseButtonReleased(EMouseButton button) const;
 
     private:
-        Window::GLFW* m_window = nullptr;
-
-        std::unordered_map<Cursor::ECursorShape, GLFWcursor*> m_cursors;
+        const SDL3& m_window;
     };
-}
-
-#endif // WINDOW_INPUTS_INPUT_MANAGER_HPP_
+} // namespace Window::Inputs
