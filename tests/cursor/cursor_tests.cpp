@@ -1,7 +1,13 @@
 #include "sdl3_fixture.hpp"
 
+#include <SDL3/SDL_events.h>
+#include <SDL3/SDL_mouse.h>
+#include <SDL3/SDL_video.h>
+
 #include <array>
+#include <chrono>
 #include <gtest/gtest.h>
+#include <thread>
 
 #include "window/cursor/cursor.hpp"
 
@@ -30,6 +36,33 @@ namespace Window::Cursor
     TEST_F(CursorFixture, SetAndGetPosition)
     {
         Utils::PositionDouble pos { .X = 100.0, .Y = 150.0 };
+        m_cursor->SetPosition(pos);
+        EXPECT_EQ(m_cursor->GetPosition(), pos);
+    }
+
+    // With the pointer over the window, GetPosition reads SDL's pointer state,
+    // which follows a warp only once SDL has handled the motion it causes
+    // (on Xvfb that is after SetPosition returns).
+    TEST_F(CursorFixture, SetAndGetPositionWhileHovered)
+    {
+        SDL_Window* window = m_window->GetWindow();
+        int x = 0;
+        int y = 0;
+        ASSERT_TRUE(SDL_GetWindowPosition(window, &x, &y));
+        SDL_WarpMouseGlobal(static_cast<float>(x + 160),
+                            static_cast<float>(y + 120));
+
+        const auto deadline =
+            std::chrono::steady_clock::now() + std::chrono::seconds(2);
+        while (SDL_GetMouseFocus() != window &&
+               std::chrono::steady_clock::now() < deadline) {
+            SDL_PumpEvents();
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        if (SDL_GetMouseFocus() != window)
+            GTEST_SKIP() << "The pointer can't be moved over the window here";
+
+        const Utils::PositionDouble pos { .X = 100.0, .Y = 150.0 };
         m_cursor->SetPosition(pos);
         EXPECT_EQ(m_cursor->GetPosition(), pos);
     }

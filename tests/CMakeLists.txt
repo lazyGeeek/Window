@@ -14,7 +14,7 @@ FetchContent_MakeAvailable(googletest)
 file(GLOB_RECURSE WINDOW_TEST_SOURCES CONFIGURE_DEPENDS "*.cpp")
 
 add_executable(window_tests ${WINDOW_TEST_SOURCES})
-target_link_libraries(window_tests PRIVATE Window GTest::gtest_main)
+target_link_libraries(window_tests PRIVATE Window GTest::gtest_main ${CMAKE_DL_LIBS})
 target_include_directories(window_tests PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/support"
     "${PROJECT_SOURCE_DIR}/src")

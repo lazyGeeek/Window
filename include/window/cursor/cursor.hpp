@@ -33,6 +33,10 @@ namespace Window::Cursor
         const SDL3& m_window;
         ECursorMode m_mode = ECursorMode::Normal;
         Utils::PositionDouble m_lastPosition { .X = 0.0, .Y = 0.0 };
+        // SDL's pointer state lags a warp until it handles the motion the warp
+        // causes: until it moves off where it was, report the warp target.
+        Utils::PositionDouble m_positionBeforeWarp { .X = 0.0, .Y = 0.0 };
+        mutable bool m_warpPending = false;
         std::unordered_map<ECursorShape, SDL_Cursor*> m_cursors;
     };
 } // namespace Window::Cursor

@@ -42,9 +42,16 @@ namespace Window::Cursor
         if (!isWindowValid())
             return;
 
+        float x = 0.0f;
+        float y = 0.0f;
+        SDL_GetMouseState(&x, &y);
+        m_positionBeforeWarp = { .X = static_cast<double>(x),
+                                 .Y = static_cast<double>(y) };
+
         SDL_WarpMouseInWindow(m_window.GetWindow(), static_cast<float>(pos.X),
                               static_cast<float>(pos.Y));
         m_lastPosition = pos;
+        m_warpPending = true;
     }
 
     Utils::PositionDouble Cursor::GetPosition() const
@@ -61,7 +68,18 @@ namespace Window::Cursor
         float x = 0.0f;
         float y = 0.0f;
         SDL_GetMouseState(&x, &y);
-        return { .X = static_cast<double>(x), .Y = static_cast<double>(y) };
+        const Utils::PositionDouble current { .X = static_cast<double>(x),
+                                              .Y = static_cast<double>(y) };
+
+        // SDL updates its state when it handles the motion a warp causes, which
+        // can come after SetPosition returns (X11). Until then the target is
+        // the better answer.
+        if (m_warpPending) {
+            if (current == m_positionBeforeWarp)
+                return m_lastPosition;
+            m_warpPending = false;
+        }
+        return current;
     }
 
     void Cursor::SetMode(ECursorMode mode)
